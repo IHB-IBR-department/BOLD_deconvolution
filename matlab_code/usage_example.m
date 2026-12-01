@@ -2,7 +2,7 @@ clear
 close all
 
 % Load neuronal PSY regressor and PPI regressor calculated by SPM PEB
-load(fullfile(pwd,'examples','01_Simulated_Block_Design_[TR_2s]_[NT_16].mat'))
+load(fullfile(fileparts(fileparts(mfilename('fullpath'))),'examples','01_Simulated_Block_Design_[TR_2s]_[NT_16].mat'))
 
 % Setup variables
 TR = 2;                          % Time repetition, [s]
@@ -12,7 +12,7 @@ alpha = 0.005;                   % Regularization parameter
 
 % % Uncomment to load HCP Working Memory task example
 % % Load neuronal PSY regressor and PPI regressor calculated by SPM PEB
-% load(fullfile(pwd,'examples','03_Empirical_Block_Design_[TR_720ms]_[NT_16].mat'))
+% load(fullfile(fileparts(fileparts(mfilename('fullpath'))),'examples','03_Empirical_Block_Design_[TR_720ms]_[NT_16].mat'))
 % % Setup variables
 % TR = 0.72;                       % Time repetition, [s]
 % NT = 16;                         % Microtime resolution (number of time bins per scan)
@@ -33,14 +33,14 @@ fprintf(['Correlation between neuronal signals recovered by SPM12 PEB and ridge 
 %% Calculate PPI term
 
 % PPI term at neuronal level
-neuro = detrend(neuro);
-PSY = detrend(psy_neuro);
+neuro = neuro - mean(neuro);
+PSY = psy_neuro - mean(psy_neuro);
 PSYxn = PSY.*neuro;
 
 % Create SPM HRF in microtime resolution
 dt = TR/NT;                      % Length of time bin, [s]
 t = 0:dt:32;
-hrf = gampdf(t,6) - gampdf(t,NT)/6;
+hrf = gampdf(t,6) - gampdf(t,16)/6;
 hrf = hrf'/sum(hrf);
 
 % Reconvolution
@@ -49,6 +49,7 @@ k = 1:NT:N*NT;                   % microtime to scan time indices
 T0 = 8;                          % Microtime onset (reference time bin, see slice timing)
 ppi = conv(PSYxn,hrf);
 ppi = ppi((k-1) + T0);
+ppi = ppi - mean(ppi);
 figure(2)
 plot(ppi); hold on; plot(spm_ppi); 
 legend(['Ridge regression, alpha = ' num2str(alpha)],'SPM12 PEB');

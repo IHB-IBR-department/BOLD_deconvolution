@@ -6,7 +6,7 @@ function neuro = bold_deconvolution(BOLD,TR,alpha,NT,par,xb,Hxb)
 % This function does not perform whitening and temporal filtering.
 % The BOLD input signal must already be pre-processed.
 %
-% FORMAT neuro = ridge_regress_deconv(BOLD,TR)
+% FORMAT neuro = bold_deconvolution(BOLD,TR)
 %
 % BOLD  - Preprocessed BOLD signal (time points X ROIs)
 % TR    - Time repetition, [s]
@@ -53,7 +53,7 @@ if exist('Hxb', 'var') ~= 1
 
     % Create canonical HRF in microtime resolution (identical to SPM cHRF)
     t = 0:dt:32;
-    hrf = gampdf(t,6) - gampdf(t,NT)/6;
+    hrf = gampdf(t,6) - gampdf(t,16)/6;
     hrf = hrf'/sum(hrf);
     
     % Create convolved discrete cosine set
@@ -78,7 +78,7 @@ switch par
     case 0
         for ROI = 1:size(BOLD,2)
             % Perform ridge regression
-            C(:,ROI) = (Hxb'*Hxb + alpha*eye(length(Hxb)))\(Hxb'*BOLD(:,ROI));
+            C(:,ROI) = (Hxb'*Hxb + alpha*eye(size(Hxb,2)))\(Hxb'*BOLD(:,ROI));
             
             % Recover neuronal signal
             neuro(:,ROI) = xb*C(:,ROI);
@@ -86,7 +86,7 @@ switch par
     case 1
         parfor ROI = 1:size(BOLD,2)
             % Perform ridge regression
-            C(:,ROI) = (Hxb'*Hxb + alpha*eye(length(Hxb)))\(Hxb'*BOLD(:,ROI));
+            C(:,ROI) = (Hxb'*Hxb + alpha*eye(size(Hxb,2)))\(Hxb'*BOLD(:,ROI));
             
             % Recover neuronal signal
             neuro(:,ROI) = xb*C(:,ROI);

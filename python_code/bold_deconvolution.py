@@ -1,3 +1,5 @@
+from typing import Tuple
+
 import numpy as np
 from scipy.stats import gamma
 
@@ -25,9 +27,9 @@ def ridge_regress_deconvolution(BOLD: np.ndarray,
     :param NT: Microtime resolution (number of time bins per scan), defaults to 16
     :type NT: int, optional
     :param xb: Temporal basis set in microtime resolution
-    :type xb: numpy.ndarray (N*NTxN*NT)
+    :type xb: numpy.ndarray (N*NT x K)
     :param Hxb: Convolved temporal basis set in scan resolution
-    :type Hxb: numpy.ndarray (NxN)
+    :type Hxb: numpy.ndarray (N x K)
     :return: Deconvolved neuronal time series
     :rtype: numpy.ndarray
 
@@ -39,9 +41,7 @@ def ridge_regress_deconvolution(BOLD: np.ndarray,
         raise ValueError('BOLD signal is empty.')
     if TR == 0:
         raise ZeroDivisionError('TR should be more than 0')
-    dt = TR / NT   # Length of time bin, [s]
     N = len(BOLD)  # Scan duration, [dynamics]
-    k = np.arange(0, N * NT, NT)  # Microtime to scan time indices
 
     if xb is None and Hxb is not None:
         raise ValueError("Both xb and Hxb should be specified, or neither of them")
@@ -52,21 +52,21 @@ def ridge_regress_deconvolution(BOLD: np.ndarray,
         xb, Hxb = compute_xb_Hxb(N, NT, TR) # Use discrete cosine set convolved with canonical HRF
 
     # Perform ridge regression
-    C = np.linalg.solve(Hxb.T @ Hxb + alpha * np.eye(N), Hxb.T @ BOLD)
+    C = np.linalg.solve(Hxb.T @ Hxb + alpha * np.eye(Hxb.shape[1]), Hxb.T @ BOLD)
 
     # Recover neuronal signal
     neuro = xb @ C
 
-    return neuro.flatten()
+    return neuro.ravel() if neuro.ndim == 2 and neuro.shape[1] == 1 else neuro
 
 
-def compute_xb_Hxb(N: int, NT: int, TR: float) -> np.ndarray:
+def compute_xb_Hxb(N: int, NT: int, TR: float) -> Tuple[np.ndarray, np.ndarray]:
     dt = TR / NT
     k = np.arange(0, N * NT, NT)  # Microtime to scan time indices
 
     # Create canonical HRF in microtime resolution (identical to SPM12 cHRF)
-    t = np.arange(0, 32 + dt, dt)
-    hrf = gamma.pdf(t, 6) - gamma.pdf(t, NT) / 6
+    t = np.arange(int(np.floor(32 / dt)) + 1) * dt
+    hrf = gamma.pdf(t, 6) - gamma.pdf(t, 16) / 6
     hrf = hrf / np.sum(hrf)
 
     # Create convolved discrete cosine set
@@ -85,7 +85,7 @@ def dctmtx_numpy_vect(N: int, K: int) -> np.ndarray:
     C = np.zeros((N, K))
     C[:, 0] = 1 / np.sqrt(N)
     k = np.arange(1, K)
-    C[:, 1:K] = np.sqrt(2 / N) * np.cos(np.pi * (2 * n[:, np.newaxis]) * k / (2 * N))
+    C[:, 1:K] = np.sqrt(2 / N) * np.cos(np.pi * (2 * n[:, np.newaxis] + 1) * k / (2 * N))
     return C
 
 
